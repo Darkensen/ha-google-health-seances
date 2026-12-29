@@ -284,6 +284,7 @@ async def test_details(hass, google_health, pages, others):
     """Elevation, splits and heart rate of the last session, and the diagnostics."""
     ride = point("BIKING", "Vélo", 1, 30, elevationGainMillimeters=42000)
     interval = ride["exercise"]["interval"]
+    start = dt_util.parse_datetime(interval["startTime"]).replace(second=0)
     ride["exercise"]["notes"] = "secret"
     ride["exercise"]["splitSummaries"] = [
         {
@@ -294,7 +295,7 @@ async def test_details(hass, google_health, pages, others):
             "endUtcOffset": "3600s",
             "metricsSummary": {
                 "distanceMillimeters": 1000000,
-                "averageHeartRateBeatsPerMinute": "118",
+                "averageSpeedMillimetersPerSecond": 5000,
             },
         }
     ]
@@ -303,10 +304,14 @@ async def test_details(hass, google_health, pages, others):
         {
             "heartRate": {
                 "beatsPerMinute": str(rate),
-                "sampleTime": {"physicalTime": f"2027-01-07T21:{when}Z"},
+                "sampleTime": {"physicalTime": (start + when).isoformat()},
             }
         }
-        for rate, when in ((150, "06:10"), (100, "05:00"), (111, "05:30"))
+        for rate, when in (
+            (150, timedelta(minutes=2)),
+            (100, timedelta(minutes=1)),
+            (111, timedelta(minutes=1, seconds=30)),
+        )
     ]
     others["altitude"] = [
         {
@@ -323,7 +328,8 @@ async def test_details(hass, google_health, pages, others):
     assert float(value(hass, entry, "last_elevation_gain").state) == 42
     splits = value(hass, entry, "last_distance").attributes["splits"]
     assert splits[0]["kilometers"] == 1
-    assert splits[0]["average_heart_rate"] == 118
+    assert splits[0]["kilometers_per_hour"] == 18
+    assert splits[0]["average_heart_rate"] == 128
     curve = value(hass, entry, "last_max_heart_rate")
     assert curve.state == "150"
     assert [rate for _, rate in curve.attributes["heart_rate"]] == [106, 150]

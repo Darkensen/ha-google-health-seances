@@ -18,9 +18,10 @@ Exemples de tableaux de bord faits avec ces capteurs, avec des **données invent
 
 ## Capteurs
 
-- **Dernière séance** (celle qui s'est terminée en dernier) **:** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
+- **Dernière séance** (celle qui s'est terminée en dernier) **:** sport, début, durée, pouls moyen, distance, dénivelé montant, vitesse, calories, minutes dans chaque zone cardiaque.
 - **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de tennis de table et de vélo.
-- **Dernière séance, pouls maximum**, en plus du pouls moyen.
+- **Dernière séance, pouls maximum**, en plus du pouls moyen. Son attribut `heart_rate` donne le pouls de chaque minute.
+- **Kilomètre par kilomètre**, pour les séances avec GPS : vitesse et pouls moyen, dans l'attribut `splits` du capteur « Dernière séance distance ».
 - **Cœur :** seuils personnels des zones modérée, intense et maximum, calculés par Google.
 - **Sommeil :** efficacité, réveils, durée moyenne et régularité du coucher sur 7 jours, siestes, température de la peau et écart avec l'habitude, pouls et variabilité en sommeil calme, respiration par phase. Le déroulé de la nuit est dans l'attribut `stages` du capteur « Efficacité ».
 
@@ -35,6 +36,10 @@ Paramètres > Appareils et services > Google Health - Séances > Configurer : in
 Des entités apparaissent alors : objectif du jour, effort intense aujourd'hui, reste à faire, objectif du jour atteint, objectif d'hier manqué.
 
 Pour être prévenu, importer le [modèle d'automatisation](blueprints/automation/google_health_seances/alerte_objectif.yaml) (Paramètres > Automatisations > Blueprints > Importer) : un rappel le soir s'il reste des minutes à faire, un constat le lendemain matin si l'objectif a été manqué.
+
+## Diagnostic
+
+Le menu de l'intégration permet de télécharger un diagnostic : ce que Google fournit pour les cinq dernières séances. Il contient des **données de santé** (pouls, horaires) : à relire avant de le partager.
 
 ## Prérequis
 

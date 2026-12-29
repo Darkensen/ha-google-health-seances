@@ -93,27 +93,36 @@ def _heart_rate(data: ExerciseData) -> dict[str, Any]:
     }
 
 
-def _splits(exercise: Exercise) -> dict[str, Any]:
-    """Return the parts of a session, such as each kilometer."""
-    return {
-        "splits": [
+def _splits(data: ExerciseData) -> dict[str, Any]:
+    """Return each kilometer of the last session, with GPS only."""
+    if data.last is None:
+        return {}
+    minutes = data.last_heart_rate.minutes if data.last_heart_rate else []
+    splits = []
+    for item in data.last.split_summaries or data.last.splits:
+        # Google leaves out the heart rate of a split, so take it from the curve.
+        rates = [
+            rate
+            for minute, rate in minutes
+            if item.start_time <= minute < item.end_time
+        ]
+        speed = item.metrics_summary.average_speed_millimeters_per_second
+        splits.append(
             {
-                "type": item.split_type,
                 "start": item.start_time.isoformat(),
                 "end": item.end_time.isoformat(),
                 "kilometers": _scaled(
                     item.metrics_summary.distance_millimeters, 1_000_000
                 ),
-                "elevation_gain": _scaled(
-                    item.metrics_summary.elevation_gain_millimeters, 1000
+                "kilometers_per_hour": (
+                    None if speed is None else round(speed * 3.6 / 1000, 1)
                 ),
                 "average_heart_rate": (
-                    item.metrics_summary.average_heart_rate_beats_per_minute
+                    round(sum(rates) / len(rates)) if rates else None
                 ),
             }
-            for item in exercise.split_summaries or exercise.splits
-        ]
-    }
+        )
+    return {"splits": splits}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -129,7 +138,7 @@ class LastExerciseSensorDescription(SensorEntityDescription):
     """Describe a sensor about the last session."""
 
     value_fn: Callable[[Exercise], datetime | StateType]
-    attributes_fn: Callable[[Exercise], dict[str, Any]] | None = None
+    attributes_fn: Callable[[ExerciseData], dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -306,10 +315,9 @@ class LastExerciseSensor(ExerciseEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the details of the session."""
-        attributes_fn = self.entity_description.attributes_fn
-        if attributes_fn is None or (last := self.coordinator.data.last) is None:
+        if (attributes_fn := self.entity_description.attributes_fn) is None:
             return None
-        return attributes_fn(last)
+        return attributes_fn(self.coordinator.data)
 
 
 class ExerciseSensor(ExerciseEntity, SensorEntity):
