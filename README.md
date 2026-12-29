@@ -4,11 +4,22 @@ Intégration pour Home Assistant qui ajoute les **séances de sport** de Google 
 
 *Home Assistant integration adding Google Health exercise sessions, using the sign-in of the built-in Google Health integration.*
 
+## Aperçu
+
+Exemples de tableaux de bord faits avec ces capteurs, avec des **données inventées**. Les tableaux ne sont pas installés avec l'intégration. Deux graphiques utilisent la carte [ApexCharts](https://github.com/RomRider/apexcharts-card), et l'onglet Sommeil montre aussi des capteurs de l'intégration officielle.
+
+**Séances**
+
+![Onglet Séances : objectif du jour, dernière séance, zones cardiaques et historique sur 30 jours](images/seances.png)
+
+**Sommeil**
+
+![Onglet Sommeil : dernière nuit et son déroulé, récupération et courbes sur 30 jours](images/sommeil.png)
+
 ## Capteurs
 
 - **Dernière séance :** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
 - **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de tennis de table et de vélo.
-
 - **Dernière séance, pouls maximum**, en plus du pouls moyen.
 - **Cœur :** seuils personnels des zones modérée, intense et maximum, calculés par Google.
 - **Sommeil :** efficacité, réveils, durée moyenne et régularité du coucher sur 7 jours, siestes, température de la peau et écart avec l'habitude, pouls et variabilité en sommeil calme, respiration par phase. Le déroulé de la nuit est dans l'attribut `stages` du capteur « Efficacité ».
