@@ -248,3 +248,28 @@ async def test_options_flow(hass, google_health):
         reached = value(hass, entry, "goal_reached_today", "binary_sensor")
         assert (reached is not None) is present
         assert value(hass, entry, "week_count") is not None
+
+
+async def test_overlapping_sessions(hass, google_health, pages):
+    """The last session is the one that finished last, not that started last."""
+    ride = point("BIKING", "Vélo", 1, 60)
+    short = point("WALKING", "Marche", 1, 15)
+    same_end = point("RUNNING", "Course", 1, 30)
+    for item, start, end in (
+        (ride, "18:00", "19:00"),
+        (short, "18:15", "18:30"),
+        (same_end, "17:45", "19:00"),
+    ):
+        day = item["exercise"]["interval"]["startTime"][:10]
+        item["exercise"]["interval"] |= {
+            "startTime": f"{day}T{start}:00Z",
+            "endTime": f"{day}T{end}:00Z",
+        }
+    pages[:] = [
+        {"dataPoints": [short], "nextPageToken": "1"},
+        {"dataPoints": [same_end, ride]},
+    ]
+    entry = await setup(hass)
+    assert value(hass, entry, "last_sport").state == "Vélo"
+    sessions = value(hass, entry, "week_count").attributes["sessions"]
+    assert [item["sport"] for item in sessions] == ["Vélo", "Course", "Marche"]

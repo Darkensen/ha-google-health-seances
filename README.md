@@ -18,7 +18,7 @@ Exemples de tableaux de bord faits avec ces capteurs, avec des **données invent
 
 ## Capteurs
 
-- **Dernière séance :** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
+- **Dernière séance** (celle qui s'est terminée en dernier) **:** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
 - **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de tennis de table et de vélo.
 - **Dernière séance, pouls maximum**, en plus du pouls moyen.
 - **Cœur :** seuils personnels des zones modérée, intense et maximum, calculés par Google.

@@ -98,14 +98,14 @@ def goal_for(entry: ExerciseConfigEntry, day: date) -> int:
 
 @dataclass
 class ExerciseData:
-    """Finished sessions, newest first."""
+    """Finished sessions, last finished first."""
 
     sessions: list[Exercise] = field(default_factory=list)
     last_max_heart_rate: int | None = None
 
     @property
     def last(self) -> Exercise | None:
-        """Return the most recent session."""
+        """Return the session that finished last."""
         return self.sessions[0] if self.sessions else None
 
     def since(self, start: datetime) -> list[Exercise]:
@@ -194,7 +194,8 @@ class ExerciseCoordinator(DataUpdateCoordinator[ExerciseData]):
             if item.end_time is not None
             and MIN_DURATION <= exercise_duration(item) <= MAX_DURATION
         ]
-        finished.sort(key=lambda item: item.start_time, reverse=True)
+        # Sessions may overlap: the last one is the one that finished last.
+        finished.sort(key=lambda item: (item.end_time, item.start_time), reverse=True)
         return ExerciseData(
             finished,
             await self._async_max_heart_rate(api, finished[0]) if finished else None,
