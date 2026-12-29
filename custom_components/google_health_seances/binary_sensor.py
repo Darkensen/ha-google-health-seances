@@ -51,7 +51,7 @@ async def async_setup_entry(
     """Set up the binary sensors when a goal is set."""
     if has_goals(entry):
         async_add_entities(
-            GoalBinarySensor(entry.runtime_data, item) for item in GOAL_SENSORS
+            GoalBinarySensor(entry.runtime_data.exercise, item) for item in GOAL_SENSORS
         )
     else:
         async_remove_goal_entities(hass, entry, "binary_sensor", GOAL_SENSORS)

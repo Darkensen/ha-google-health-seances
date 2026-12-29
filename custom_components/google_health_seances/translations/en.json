@@ -64,6 +64,54 @@
       },
       "goal_remaining_today": {
         "name": "Remaining today"
+      },
+      "last_max_heart_rate": {
+        "name": "Last session maximum heart rate"
+      },
+      "sleep_efficiency": {
+        "name": "Efficiency"
+      },
+      "sleep_awakenings": {
+        "name": "Awakenings"
+      },
+      "sleep_week_average": {
+        "name": "Average duration over 7 days"
+      },
+      "sleep_bedtime_spread": {
+        "name": "Bedtime spread over 7 days"
+      },
+      "sleep_week_naps": {
+        "name": "Naps over 7 days"
+      },
+      "sleep_temperature_change": {
+        "name": "Skin temperature change"
+      },
+      "sleep_temperature": {
+        "name": "Skin temperature"
+      },
+      "sleep_heart_rate": {
+        "name": "Heart rate in quiet sleep"
+      },
+      "sleep_deep_variability": {
+        "name": "Variability in deep sleep"
+      },
+      "sleep_breathing_deep": {
+        "name": "Breathing in deep sleep"
+      },
+      "sleep_breathing_light": {
+        "name": "Breathing in light sleep"
+      },
+      "sleep_breathing_rem": {
+        "name": "Breathing in REM sleep"
+      },
+      "threshold_moderate": {
+        "name": "Moderate zone threshold"
+      },
+      "threshold_vigorous": {
+        "name": "Vigorous zone threshold"
+      },
+      "threshold_peak": {
+        "name": "Peak zone threshold"
       }
     },
     "binary_sensor": {

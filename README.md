@@ -1,6 +1,6 @@
 # Google Health - Séances
 
-Intégration pour Home Assistant qui ajoute les **séances de sport** de Google Health (Fitbit, Pixel Watch), que l'intégration officielle ne lit pas encore.
+Intégration pour Home Assistant qui ajoute les **séances de sport** de Google Health (Fitbit, Pixel Watch) et des détails sur le sommeil et le cœur, que l'intégration officielle ne lit pas encore.
 
 *Home Assistant integration adding Google Health exercise sessions, using the sign-in of the built-in Google Health integration.*
 
@@ -8,6 +8,12 @@ Intégration pour Home Assistant qui ajoute les **séances de sport** de Google 
 
 - **Dernière séance :** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
 - **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de tennis de table et de vélo.
+
+- **Dernière séance, pouls maximum**, en plus du pouls moyen.
+- **Cœur :** seuils personnels des zones modérée, intense et maximum, calculés par Google.
+- **Sommeil :** efficacité, réveils, durée moyenne et régularité du coucher sur 7 jours, siestes, température de la peau et écart avec l'habitude, pouls et variabilité en sommeil calme, respiration par phase. Le déroulé de la nuit est dans l'attribut `stages` du capteur « Efficacité ».
+
+Les données que la montre ou le compte ne fournissent pas restent à « Inconnu ».
 
 La liste des séances des 30 derniers jours est dans l'attribut `sessions` du capteur « Séances sur 7 jours ».
 
@@ -22,7 +28,7 @@ Pour être prévenu, importer le [modèle d'automatisation](blueprints/automatio
 ## Prérequis
 
 - Home Assistant 2026.12 ou plus récent.
-- L'intégration officielle [Google Health](https://www.home-assistant.io/integrations/google_health) déjà configurée, avec l'accès à l'activité.
+- L'intégration officielle [Google Health](https://www.home-assistant.io/integrations/google_health) déjà configurée, avec l'accès à l'activité (et au sommeil et aux mesures de santé pour les capteurs correspondants).
 
 Il n'y a aucun identifiant à saisir : la connexion existante est réutilisée, en lecture seule. Le tracé GPS n'est jamais demandé.
 

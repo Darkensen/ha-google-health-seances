@@ -64,6 +64,54 @@
       },
       "goal_remaining_today": {
         "name": "Reste à faire aujourd'hui"
+      },
+      "last_max_heart_rate": {
+        "name": "Dernière séance pouls maximum"
+      },
+      "sleep_efficiency": {
+        "name": "Efficacité"
+      },
+      "sleep_awakenings": {
+        "name": "Réveils"
+      },
+      "sleep_week_average": {
+        "name": "Durée moyenne sur 7 jours"
+      },
+      "sleep_bedtime_spread": {
+        "name": "Écart d'heure de coucher sur 7 jours"
+      },
+      "sleep_week_naps": {
+        "name": "Siestes sur 7 jours"
+      },
+      "sleep_temperature_change": {
+        "name": "Écart de température de la peau"
+      },
+      "sleep_temperature": {
+        "name": "Température de la peau"
+      },
+      "sleep_heart_rate": {
+        "name": "Pouls en sommeil calme"
+      },
+      "sleep_deep_variability": {
+        "name": "Variabilité en sommeil profond"
+      },
+      "sleep_breathing_deep": {
+        "name": "Respiration en sommeil profond"
+      },
+      "sleep_breathing_light": {
+        "name": "Respiration en sommeil léger"
+      },
+      "sleep_breathing_rem": {
+        "name": "Respiration en sommeil paradoxal"
+      },
+      "threshold_moderate": {
+        "name": "Seuil zone modérée"
+      },
+      "threshold_vigorous": {
+        "name": "Seuil zone intense"
+      },
+      "threshold_peak": {
+        "name": "Seuil zone maximum"
       }
     },
     "binary_sensor": {

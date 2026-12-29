@@ -33,6 +33,7 @@ from .coordinator import (
     zone_minutes,
 )
 from .entity import ExerciseEntity, async_remove_goal_entities
+from .health_sensor import HEART_SENSORS, SLEEP_SENSORS, HeartSensor, SleepSensor
 
 PARALLEL_UPDATES = 0
 
@@ -163,6 +164,11 @@ LAST_SENSORS: tuple[LastExerciseSensorDescription, ...] = (
 
 WEEK_SENSORS: tuple[ExerciseSensorDescription, ...] = (
     ExerciseSensorDescription(
+        key="last_max_heart_rate",
+        native_unit_of_measurement="bpm",
+        value_fn=lambda data: data.last_max_heart_rate,
+    ),
+    ExerciseSensorDescription(
         key="week_count",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: len(data.week),
@@ -220,10 +226,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the sensors."""
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.exercise
+    health = entry.runtime_data.health
     entities: list[SensorEntity] = [
         *(LastExerciseSensor(coordinator, item) for item in LAST_SENSORS),
         *(ExerciseSensor(coordinator, item) for item in WEEK_SENSORS),
+        *(SleepSensor(health, item) for item in SLEEP_SENSORS),
+        *(HeartSensor(health, item) for item in HEART_SENSORS),
     ]
     if has_goals(entry):
         entities.extend(GoalSensor(coordinator, item) for item in GOAL_SENSORS)

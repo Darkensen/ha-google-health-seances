@@ -3,6 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from google_health_api import GoogleHealthApi
 from google_health_api.exceptions import GoogleHealthApiError
@@ -14,17 +15,30 @@ from homeassistant.util import dt as dt_util
 
 from .const import DAYS, DOMAIN, SOURCE_DOMAIN
 
+if TYPE_CHECKING:
+    from .health import HealthCoordinator
+
 _LOGGER = logging.getLogger(__name__)
 
 POLLING_INTERVAL = timedelta(minutes=15)
 HISTORY = timedelta(days=30)
 WEEK = timedelta(days=7)
 PAGE_SIZE = 25
+HEART_RATE_PAGE_SIZE = 1000
 # Leave out false starts, and sessions the watch was never told to stop.
 MIN_DURATION = timedelta(minutes=1)
 MAX_DURATION = timedelta(hours=12)
 
-type ExerciseConfigEntry = ConfigEntry[ExerciseCoordinator]
+
+@dataclass
+class RuntimeData:
+    """Coordinators of the config entry."""
+
+    exercise: ExerciseCoordinator
+    health: HealthCoordinator
+
+
+type ExerciseConfigEntry = ConfigEntry[RuntimeData]
 
 
 @callback
@@ -87,6 +101,7 @@ class ExerciseData:
     """Finished sessions, newest first."""
 
     sessions: list[Exercise] = field(default_factory=list)
+    last_max_heart_rate: int | None = None
 
     @property
     def last(self) -> Exercise | None:
@@ -127,6 +142,34 @@ class ExerciseCoordinator(DataUpdateCoordinator[ExerciseData]):
             update_interval=POLLING_INTERVAL,
             config_entry=entry,
         )
+        # Highest heart rate of a session, by its start and end
+        self._max_heart_rate: dict[tuple[datetime, datetime | None], int] = {}
+
+    async def _async_max_heart_rate(
+        self, api: GoogleHealthApi, exercise: Exercise
+    ) -> int | None:
+        """Return the highest heart rate of a session, read once."""
+        key = (exercise.start_time, exercise.end_time)
+        if key not in self._max_heart_rate:
+            rates: list[int] = []
+            try:
+                result = await api.heart_rate.list(
+                    start_time=exercise.start_time,
+                    end_time=exercise.end_time,
+                    page_size=HEART_RATE_PAGE_SIZE,
+                )
+                async for page in result:
+                    rates.extend(
+                        point.data.beats_per_minute for point in page.data_points
+                    )
+            except GoogleHealthApiError as err:
+                # The session itself is worth showing without it.
+                _LOGGER.debug("No heart rate for the last session: %s", err)
+                return None
+            if not rates:
+                return None
+            self._max_heart_rate = {key: max(rates)}
+        return self._max_heart_rate[key]
 
     async def _async_update_data(self) -> ExerciseData:
         """Fetch data from the API."""
@@ -152,4 +195,7 @@ class ExerciseCoordinator(DataUpdateCoordinator[ExerciseData]):
             and MIN_DURATION <= exercise_duration(item) <= MAX_DURATION
         ]
         finished.sort(key=lambda item: item.start_time, reverse=True)
-        return ExerciseData(finished)
+        return ExerciseData(
+            finished,
+            await self._async_max_heart_rate(api, finished[0]) if finished else None,
+        )
