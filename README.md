@@ -7,7 +7,7 @@ Intégration pour Home Assistant qui ajoute les **séances de sport** de Google 
 ## Capteurs
 
 - **Dernière séance :** sport, début, durée, pouls moyen, distance, vitesse, calories, minutes dans chaque zone cardiaque.
-- **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de ping et de vélo.
+- **Sur 7 jours :** nombre de séances, minutes en zone intense ou maximum, minutes de tennis de table et de vélo.
 
 La liste des séances des 30 derniers jours est dans l'attribut `sessions` du capteur « Séances sur 7 jours ».
 
@@ -36,7 +36,7 @@ Il n'y a aucun identifiant à saisir : la connexion existante est réutilisée, 
 
 - Les données sont actualisées toutes les 15 minutes, après la synchronisation de la montre.
 - Les séances de moins d'une minute ou de plus de 12 heures sont ignorées.
-- Le type « Tennis » est compté comme du ping, et le vélo elliptique comme du vélo : c'est ainsi que la montre de l'auteur les enregistre. À modifier au début de `sensor.py`.
+- Le type « Tennis » est compté comme du tennis de table, et le vélo elliptique comme du vélo : c'est ainsi que la montre de l'auteur les enregistre. À modifier au début de `sensor.py`.
 - L'intégration s'appuie sur le fonctionnement interne de l'intégration officielle : une mise à jour de Home Assistant peut la casser.
 
 ## Tests
