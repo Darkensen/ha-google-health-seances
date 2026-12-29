@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from google_health_api import GoogleHealthApi
 from google_health_api.exceptions import GoogleHealthApiError
@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SOURCE_DOMAIN
+from .const import DAYS, DOMAIN, SOURCE_DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +50,38 @@ def exercise_duration(exercise: Exercise) -> timedelta:
     return exercise.end_time - exercise.start_time
 
 
+def zone_minutes(exercise: Exercise, zone: str) -> float | None:
+    """Return the minutes spent in a heart rate zone.
+
+    The API omits the zones that were not reached.
+    """
+    if (zones := exercise.metrics_summary.heart_rate_zone_durations) is None:
+        return None
+    duration: timedelta = getattr(zones, f"{zone}_time") or timedelta()
+    return round(duration.total_seconds() / 60, 1)
+
+
+def intense_minutes(exercises: list[Exercise]) -> float:
+    """Return the minutes spent in the vigorous and peak zones."""
+    return round(
+        sum(
+            (zone_minutes(item, "vigorous") or 0) + (zone_minutes(item, "peak") or 0)
+            for item in exercises
+        ),
+        1,
+    )
+
+
+def has_goals(entry: ExerciseConfigEntry) -> bool:
+    """Return if a goal is set for at least one day."""
+    return any(entry.options.get(day) for day in DAYS)
+
+
+def goal_for(entry: ExerciseConfigEntry, day: date) -> int:
+    """Return the goal of a day in minutes, 0 for a rest day."""
+    return int(entry.options.get(DAYS[day.weekday()], 0))
+
+
 @dataclass
 class ExerciseData:
     """Finished sessions, newest first."""
@@ -64,6 +96,16 @@ class ExerciseData:
     def since(self, start: datetime) -> list[Exercise]:
         """Return the sessions started after a given time."""
         return [item for item in self.sessions if item.start_time >= start]
+
+    def intense_on(self, day: date) -> float:
+        """Return the intense minutes of the sessions started on a local day."""
+        return intense_minutes(
+            [
+                item
+                for item in self.sessions
+                if dt_util.as_local(item.start_time).date() == day
+            ]
+        )
 
     @property
     def week(self) -> list[Exercise]:

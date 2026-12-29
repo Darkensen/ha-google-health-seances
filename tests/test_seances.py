@@ -12,6 +12,7 @@ from pytest_homeassistant.common import (
 )
 
 DOMAIN = "google_health_seances"
+DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
 def point(kind, name, days_ago, minutes=30, end=True, zones=None, **metrics):
@@ -34,21 +35,21 @@ def point(kind, name, days_ago, minutes=30, end=True, zones=None, **metrics):
     }
 
 
-async def setup(hass):
+async def setup(hass, options=None):
     """Set up our entry."""
-    entry = MockConfigEntry(domain=DOMAIN)
+    entry = MockConfigEntry(domain=DOMAIN, options=options or {})
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
 
 
-def value(hass, entry, key):
+def value(hass, entry, key, platform="sensor"):
     """Return the state of a sensor."""
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{entry.entry_id}_{key}"
+        platform, DOMAIN, f"{entry.entry_id}_{key}"
     )
-    return hass.states.get(entity_id)
+    return hass.states.get(entity_id) if entity_id else None
 
 
 async def test_sessions(hass, google_health, pages, session):
@@ -186,3 +187,64 @@ async def test_implausible_sessions_and_types(hass, google_health, pages):
     assert value(hass, entry, "week_count").state == "2"
     assert float(value(hass, entry, "week_table_tennis").state) == 40
     assert float(value(hass, entry, "week_cycling").state) == 30
+
+
+GOALS = dict.fromkeys(DAYS, 0) | {"tuesday": 10, "thursday": 8}
+
+
+async def test_goals(hass, google_health, pages, freezer):
+    """Follow the goal over a training day, the next day and a rest day."""
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2027-01-07 19:00:00+00:00")  # Thursday
+    entry = await setup(hass, GOALS)
+
+    def check(goal, done, remaining, reached, missed):
+        assert float(value(hass, entry, "goal_today").state) == goal
+        assert float(value(hass, entry, "goal_done_today").state) == done
+        assert float(value(hass, entry, "goal_remaining_today").state) == remaining
+        for key, state in (
+            ("goal_reached_today", reached),
+            ("goal_missed_yesterday", missed),
+        ):
+            assert value(hass, entry, key, "binary_sensor").state == state
+
+    async def go_to(when):
+        freezer.move_to(when)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    check(8, 0, 8, "off", "off")
+    # Two sessions add up, the second one in the peak zone.
+    pages[:] = [
+        {
+            "dataPoints": [
+                point("SPINNING", "Vélo", 0.1, 20, zones={"vigorousTime": "180s"}),
+                point("SPINNING", "Vélo", 0.05, 20, zones={"peakTime": "120s"}),
+            ]
+        }
+    ]
+    await go_to("2027-01-07 19:20:00+00:00")
+    check(8, 5, 3, "off", "off")
+    # Friday, 00:30 in Paris but still Thursday in UTC: rest day, goal missed.
+    await go_to("2027-01-07 23:30:00+00:00")
+    check(0, 0, 0, "on", "on")
+    await go_to("2027-01-09 08:00:00+00:00")
+    check(0, 0, 0, "on", "off")
+
+
+async def test_options_flow(hass, google_health):
+    """Entities appear with a goal and go away without."""
+    entry = await setup(hass)
+    assert value(hass, entry, "goal_today") is None
+    for goals, present in ((GOALS, True), (dict.fromkeys(DAYS, 0), False)):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] == "form"
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], goals
+        )
+        assert result["type"] == "create_entry"
+        await hass.async_block_till_done()
+        assert (value(hass, entry, "goal_today") is not None) is present
+        reached = value(hass, entry, "goal_reached_today", "binary_sensor")
+        assert (reached is not None) is present
+        assert value(hass, entry, "week_count") is not None

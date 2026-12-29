@@ -11,6 +11,14 @@ Intégration pour Home Assistant qui ajoute les **séances de sport** de Google 
 
 La liste des séances des 30 derniers jours est dans l'attribut `sessions` du capteur « Séances sur 7 jours ».
 
+## Objectif d'effort par jour (en option)
+
+Paramètres > Appareils et services > Google Health - Séances > Configurer : indiquer, pour chaque jour de la semaine, les minutes à passer en zone intense ou maximum. 0 correspond à un jour de repos.
+
+Des entités apparaissent alors : objectif du jour, effort intense aujourd'hui, reste à faire, objectif du jour atteint, objectif d'hier manqué.
+
+Pour être prévenu, importer le [modèle d'automatisation](blueprints/automation/google_health_seances/alerte_objectif.yaml) (Paramètres > Automatisations > Blueprints > Importer) : un rappel le soir s'il reste des minutes à faire, un constat le lendemain matin si l'objectif a été manqué.
+
 ## Prérequis
 
 - Home Assistant 2026.12 ou plus récent.

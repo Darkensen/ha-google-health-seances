@@ -5,7 +5,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import ExerciseConfigEntry, ExerciseCoordinator
 
-_PLATFORMS: list[Platform] = [Platform.SENSOR]
+_PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ExerciseConfigEntry) -> bool:

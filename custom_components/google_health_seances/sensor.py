@@ -19,18 +19,20 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
 from .coordinator import (
     ExerciseConfigEntry,
-    ExerciseCoordinator,
     ExerciseData,
     exercise_duration,
+    goal_for,
+    has_goals,
+    intense_minutes,
+    zone_minutes,
 )
+from .entity import ExerciseEntity, async_remove_goal_entities
 
 PARALLEL_UPDATES = 0
 
@@ -48,16 +50,6 @@ def _minutes(duration: timedelta | None) -> float | None:
 def _scaled(value: float | None, divisor: float) -> float | None:
     """Convert a value from the API's milli-units."""
     return None if value is None else value / divisor
-
-
-def _zone(exercise: Exercise, zone: str) -> float | None:
-    """Return the minutes spent in a heart rate zone.
-
-    The API omits the zones that were not reached.
-    """
-    if (zones := exercise.metrics_summary.heart_rate_zone_durations) is None:
-        return None
-    return _minutes(getattr(zones, f"{zone}_time") or timedelta())
 
 
 def _week_minutes(data: ExerciseData, *keywords: str) -> float:
@@ -81,10 +73,10 @@ def _summary(exercise: Exercise) -> dict[str, Any]:
         "start": exercise.start_time.isoformat(),
         "minutes": _minutes(exercise_duration(exercise)),
         "average_heart_rate": metrics.average_heart_rate_beats_per_minute,
-        "light": _zone(exercise, "light"),
-        "moderate": _zone(exercise, "moderate"),
-        "vigorous": _zone(exercise, "vigorous"),
-        "peak": _zone(exercise, "peak"),
+        "light": zone_minutes(exercise, "light"),
+        "moderate": zone_minutes(exercise, "moderate"),
+        "vigorous": zone_minutes(exercise, "vigorous"),
+        "peak": zone_minutes(exercise, "peak"),
     }
 
 
@@ -101,6 +93,13 @@ class LastExerciseSensorDescription(SensorEntityDescription):
     """Describe a sensor about the last session."""
 
     value_fn: Callable[[Exercise], datetime | StateType]
+
+
+@dataclass(frozen=True, kw_only=True)
+class GoalSensorDescription(SensorEntityDescription):
+    """Describe a sensor about the goal of the day, from the goal and what is done."""
+
+    value_fn: Callable[[int, float], float]
 
 
 LAST_SENSORS: tuple[LastExerciseSensorDescription, ...] = (
@@ -156,7 +155,7 @@ LAST_SENSORS: tuple[LastExerciseSensorDescription, ...] = (
             device_class=SensorDeviceClass.DURATION,
             native_unit_of_measurement=UnitOfTime.MINUTES,
             suggested_display_precision=0,
-            value_fn=lambda item, zone=zone: _zone(item, zone),
+            value_fn=lambda item, zone=zone: zone_minutes(item, zone),
         )
         for zone in ("light", "moderate", "vigorous", "peak")
     ),
@@ -177,13 +176,7 @@ WEEK_SENSORS: tuple[ExerciseSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.MINUTES,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
-        value_fn=lambda data: round(
-            sum(
-                (_zone(item, "vigorous") or 0) + (_zone(item, "peak") or 0)
-                for item in data.week
-            ),
-            1,
-        ),
+        value_fn=lambda data: intense_minutes(data.week),
     ),
     ExerciseSensorDescription(
         key="week_table_tennis",
@@ -204,6 +197,23 @@ WEEK_SENSORS: tuple[ExerciseSensorDescription, ...] = (
 )
 
 
+GOAL_SENSORS: tuple[GoalSensorDescription, ...] = (
+    GoalSensorDescription(
+        key="goal_today",
+        value_fn=lambda goal, done: goal,
+    ),
+    GoalSensorDescription(
+        key="goal_done_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda goal, done: done,
+    ),
+    GoalSensorDescription(
+        key="goal_remaining_today",
+        value_fn=lambda goal, done: max(0, goal - done),
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ExerciseConfigEntry,
@@ -211,36 +221,18 @@ async def async_setup_entry(
 ) -> None:
     """Set up the sensors."""
     coordinator = entry.runtime_data
-    async_add_entities(
-        [
-            *(LastExerciseSensor(coordinator, item) for item in LAST_SENSORS),
-            *(ExerciseSensor(coordinator, item) for item in WEEK_SENSORS),
-        ]
-    )
+    entities: list[SensorEntity] = [
+        *(LastExerciseSensor(coordinator, item) for item in LAST_SENSORS),
+        *(ExerciseSensor(coordinator, item) for item in WEEK_SENSORS),
+    ]
+    if has_goals(entry):
+        entities.extend(GoalSensor(coordinator, item) for item in GOAL_SENSORS)
+    else:
+        async_remove_goal_entities(hass, entry, "sensor", GOAL_SENSORS)
+    async_add_entities(entities)
 
 
-class ExerciseBaseSensor(CoordinatorEntity[ExerciseCoordinator], SensorEntity):
-    """Base class for the sensors."""
-
-    _attr_has_entity_name = True
-
-    def __init__(
-        self, coordinator: ExerciseCoordinator, description: SensorEntityDescription
-    ) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self.entity_description = description
-        self._attr_translation_key = description.key
-        self._attr_unique_id = f"{entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            entry_type=DeviceEntryType.SERVICE,
-            identifiers={(DOMAIN, entry_id)},
-            name="Séances de sport",
-        )
-
-
-class LastExerciseSensor(ExerciseBaseSensor):
+class LastExerciseSensor(ExerciseEntity, SensorEntity):
     """Sensor about the last session."""
 
     entity_description: LastExerciseSensorDescription
@@ -253,7 +245,7 @@ class LastExerciseSensor(ExerciseBaseSensor):
         return self.entity_description.value_fn(last)
 
 
-class ExerciseSensor(ExerciseBaseSensor):
+class ExerciseSensor(ExerciseEntity, SensorEntity):
     """Sensor computed from all the sessions."""
 
     entity_description: ExerciseSensorDescription
@@ -270,3 +262,21 @@ class ExerciseSensor(ExerciseBaseSensor):
         if (attributes_fn := self.entity_description.attributes_fn) is None:
             return None
         return attributes_fn(self.coordinator.data)
+
+
+class GoalSensor(ExerciseEntity, SensorEntity):
+    """Sensor about the goal of the day."""
+
+    entity_description: GoalSensorDescription
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_suggested_display_precision = 0
+
+    @property
+    def native_value(self) -> float:
+        """Return the state of the sensor."""
+        today = dt_util.now().date()
+        return self.entity_description.value_fn(
+            goal_for(self.coordinator.config_entry, today),
+            self.coordinator.data.intense_on(today),
+        )

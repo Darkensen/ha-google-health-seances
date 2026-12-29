@@ -55,6 +55,40 @@
       },
       "week_cycling": {
         "name": "Cycling over 7 days"
+      },
+      "goal_today": {
+        "name": "Goal today"
+      },
+      "goal_done_today": {
+        "name": "Intense effort today"
+      },
+      "goal_remaining_today": {
+        "name": "Remaining today"
+      }
+    },
+    "binary_sensor": {
+      "goal_reached_today": {
+        "name": "Goal reached today"
+      },
+      "goal_missed_yesterday": {
+        "name": "Goal missed yesterday"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Daily effort goal",
+        "description": "Minutes to spend in the vigorous or peak zone. Leave 0 for a rest day: without any goal, the goal sensors are not created.",
+        "data": {
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
+        }
       }
     }
   }

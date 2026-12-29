@@ -55,6 +55,40 @@
       },
       "week_cycling": {
         "name": "Vélo sur 7 jours"
+      },
+      "goal_today": {
+        "name": "Objectif du jour"
+      },
+      "goal_done_today": {
+        "name": "Effort intense aujourd'hui"
+      },
+      "goal_remaining_today": {
+        "name": "Reste à faire aujourd'hui"
+      }
+    },
+    "binary_sensor": {
+      "goal_reached_today": {
+        "name": "Objectif du jour atteint"
+      },
+      "goal_missed_yesterday": {
+        "name": "Objectif d'hier manqué"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Objectif d'effort par jour",
+        "description": "Minutes à passer en zone intense ou maximum. Laisser 0 pour un jour de repos : sans aucun objectif, les capteurs d'objectif ne sont pas créés.",
+        "data": {
+          "monday": "Lundi",
+          "tuesday": "Mardi",
+          "wednesday": "Mercredi",
+          "thursday": "Jeudi",
+          "friday": "Vendredi",
+          "saturday": "Samedi",
+          "sunday": "Dimanche"
+        }
       }
     }
   }

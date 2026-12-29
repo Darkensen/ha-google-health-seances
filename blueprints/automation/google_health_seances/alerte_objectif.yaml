@@ -1,0 +1,77 @@
+blueprint:
+  name: Séances de sport - alertes d'objectif
+  description: >-
+    Rappelle le soir ce qu'il reste à faire, et signale le lendemain matin un
+    objectif manqué (la montre peut se synchroniser tard). Rien les jours de
+    repos. Dans les actions, le texte est dans la variable `message`.
+  domain: automation
+  source_url: https://github.com/Darkensen/ha-google-health-seances/blob/main/blueprints/automation/google_health_seances/alerte_objectif.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    reste:
+      name: Reste à faire aujourd'hui
+      selector:
+        entity:
+          filter:
+            - integration: google_health_seances
+              domain: sensor
+    manque:
+      name: Objectif d'hier manqué
+      selector:
+        entity:
+          filter:
+            - integration: google_health_seances
+              domain: binary_sensor
+    heure_rappel:
+      name: Heure du rappel
+      default: "19:00:00"
+      selector:
+        time:
+    heure_constat:
+      name: Heure du constat, le lendemain
+      default: "10:00:00"
+      selector:
+        time:
+    actions_alerte:
+      name: Que faire
+      selector:
+        action:
+
+mode: queued
+
+variables:
+  reste: !input reste
+
+triggers:
+  - trigger: time
+    at: !input heure_rappel
+    id: rappel
+  - trigger: time
+    at: !input heure_constat
+    id: constat
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: rappel
+          - condition: numeric_state
+            entity_id: !input reste
+            above: 0
+        sequence:
+          - variables:
+              message: >-
+                Objectif du jour : il reste {{ states(reste) | float | round(0, 'ceil') | int }}
+                min d'effort intense à faire.
+          - sequence: !input actions_alerte
+      - conditions:
+          - condition: trigger
+            id: constat
+          - condition: state
+            entity_id: !input manque
+            state: "on"
+        sequence:
+          - variables:
+              message: L'objectif d'effort intense d'hier n'a pas été atteint.
+          - sequence: !input actions_alerte
