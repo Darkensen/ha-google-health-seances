@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Read exercise sessions using the existing Google Health sign-in?"
+      }
+    },
+    "abort": {
+      "google_health_not_loaded": "The Google Health integration is not loaded, or the activity permission is missing."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_sport": {
+        "name": "Last session"
+      },
+      "last_start": {
+        "name": "Last session start"
+      },
+      "last_duration": {
+        "name": "Last session duration"
+      },
+      "last_average_heart_rate": {
+        "name": "Last session average heart rate"
+      },
+      "last_distance": {
+        "name": "Last session distance"
+      },
+      "last_average_speed": {
+        "name": "Last session average speed"
+      },
+      "last_calories": {
+        "name": "Last session calories"
+      },
+      "last_light": {
+        "name": "Last session light zone"
+      },
+      "last_moderate": {
+        "name": "Last session moderate zone"
+      },
+      "last_vigorous": {
+        "name": "Last session vigorous zone"
+      },
+      "last_peak": {
+        "name": "Last session peak zone"
+      },
+      "week_count": {
+        "name": "Sessions over 7 days"
+      },
+      "week_intense": {
+        "name": "Intense zone over 7 days"
+      },
+      "week_table_tennis": {
+        "name": "Table tennis over 7 days"
+      },
+      "week_cycling": {
+        "name": "Cycling over 7 days"
+      }
+    }
+  }
+}

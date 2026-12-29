@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Lire les séances de sport avec la connexion Google Health existante ?"
+      }
+    },
+    "abort": {
+      "google_health_not_loaded": "L'intégration Google Health n'est pas chargée, ou le droit « activité » manque."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_sport": {
+        "name": "Dernière séance"
+      },
+      "last_start": {
+        "name": "Dernière séance début"
+      },
+      "last_duration": {
+        "name": "Dernière séance durée"
+      },
+      "last_average_heart_rate": {
+        "name": "Dernière séance pouls moyen"
+      },
+      "last_distance": {
+        "name": "Dernière séance distance"
+      },
+      "last_average_speed": {
+        "name": "Dernière séance vitesse moyenne"
+      },
+      "last_calories": {
+        "name": "Dernière séance calories"
+      },
+      "last_light": {
+        "name": "Dernière séance zone basse"
+      },
+      "last_moderate": {
+        "name": "Dernière séance zone modérée"
+      },
+      "last_vigorous": {
+        "name": "Dernière séance zone intense"
+      },
+      "last_peak": {
+        "name": "Dernière séance zone maximum"
+      },
+      "week_count": {
+        "name": "Séances sur 7 jours"
+      },
+      "week_intense": {
+        "name": "Zone intense sur 7 jours"
+      },
+      "week_table_tennis": {
+        "name": "Ping sur 7 jours"
+      },
+      "week_cycling": {
+        "name": "Vélo sur 7 jours"
+      }
+    }
+  }
+}
