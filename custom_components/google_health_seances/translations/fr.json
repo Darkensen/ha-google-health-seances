@@ -112,6 +112,9 @@
       },
       "threshold_peak": {
         "name": "Seuil zone maximum"
+      },
+      "last_elevation_gain": {
+        "name": "Dernière séance dénivelé montant"
       }
     },
     "binary_sensor": {

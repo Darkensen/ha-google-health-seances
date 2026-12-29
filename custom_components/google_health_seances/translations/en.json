@@ -112,6 +112,9 @@
       },
       "threshold_peak": {
         "name": "Peak zone threshold"
+      },
+      "last_elevation_gain": {
+        "name": "Last session elevation gain"
       }
     },
     "binary_sensor": {

@@ -86,6 +86,45 @@ def intense_minutes(exercises: list[Exercise]) -> float:
     )
 
 
+@dataclass
+class HeartRateCurve:
+    """Heart rate during a session."""
+
+    maximum: int
+    # Start of each minute and its average
+    minutes: list[tuple[datetime, int]]
+
+
+async def async_heart_rate(
+    api: GoogleHealthApi, exercise: Exercise
+) -> HeartRateCurve | None:
+    """Fetch the heart rate during a session."""
+    result = await api.heart_rate.list(
+        start_time=exercise.start_time,
+        end_time=exercise.end_time,
+        page_size=HEART_RATE_PAGE_SIZE,
+    )
+    maximum = 0
+    by_minute: dict[datetime, list[int]] = {}
+    async for page in result:
+        for point in page.data_points:
+            rate = point.data.beats_per_minute
+            maximum = max(maximum, rate)
+            minute = point.data.sample_time.physical_time.replace(
+                second=0, microsecond=0
+            )
+            by_minute.setdefault(minute, []).append(rate)
+    if not by_minute:
+        return None
+    return HeartRateCurve(
+        maximum,
+        [
+            (minute, round(sum(rates) / len(rates)))
+            for minute, rates in sorted(by_minute.items())
+        ],
+    )
+
+
 def has_goals(entry: ExerciseConfigEntry) -> bool:
     """Return if a goal is set for at least one day."""
     return any(entry.options.get(day) for day in DAYS)
@@ -101,7 +140,7 @@ class ExerciseData:
     """Finished sessions, last finished first."""
 
     sessions: list[Exercise] = field(default_factory=list)
-    last_max_heart_rate: int | None = None
+    last_heart_rate: HeartRateCurve | None = None
 
     @property
     def last(self) -> Exercise | None:
@@ -142,34 +181,25 @@ class ExerciseCoordinator(DataUpdateCoordinator[ExerciseData]):
             update_interval=POLLING_INTERVAL,
             config_entry=entry,
         )
-        # Highest heart rate of a session, by its start and end
-        self._max_heart_rate: dict[tuple[datetime, datetime | None], int] = {}
+        # Heart rate of the last session, by its start and end
+        self._heart_rate: dict[tuple[datetime, datetime | None], HeartRateCurve] = {}
 
-    async def _async_max_heart_rate(
+    async def _async_heart_rate(
         self, api: GoogleHealthApi, exercise: Exercise
-    ) -> int | None:
-        """Return the highest heart rate of a session, read once."""
+    ) -> HeartRateCurve | None:
+        """Return the heart rate during a session, read once."""
         key = (exercise.start_time, exercise.end_time)
-        if key not in self._max_heart_rate:
-            rates: list[int] = []
+        if key not in self._heart_rate:
             try:
-                result = await api.heart_rate.list(
-                    start_time=exercise.start_time,
-                    end_time=exercise.end_time,
-                    page_size=HEART_RATE_PAGE_SIZE,
-                )
-                async for page in result:
-                    rates.extend(
-                        point.data.beats_per_minute for point in page.data_points
-                    )
+                curve = await async_heart_rate(api, exercise)
             except GoogleHealthApiError as err:
                 # The session itself is worth showing without it.
                 _LOGGER.debug("No heart rate for the last session: %s", err)
                 return None
-            if not rates:
+            if curve is None:
                 return None
-            self._max_heart_rate = {key: max(rates)}
-        return self._max_heart_rate[key]
+            self._heart_rate = {key: curve}
+        return self._heart_rate[key]
 
     async def _async_update_data(self) -> ExerciseData:
         """Fetch data from the API."""
@@ -198,5 +228,5 @@ class ExerciseCoordinator(DataUpdateCoordinator[ExerciseData]):
         finished.sort(key=lambda item: (item.end_time, item.start_time), reverse=True)
         return ExerciseData(
             finished,
-            await self._async_max_heart_rate(api, finished[0]) if finished else None,
+            await self._async_heart_rate(api, finished[0]) if finished else None,
         )

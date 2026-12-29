@@ -1,5 +1,6 @@
 """Tests with made-up sessions."""
 
+import json
 from datetime import timedelta
 
 from google_health_api.exceptions import HealthApiForbiddenException
@@ -9,6 +10,10 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
+)
+
+from custom_components.google_health_seances.diagnostics import (
+    async_get_config_entry_diagnostics,
 )
 
 DOMAIN = "google_health_seances"
@@ -273,3 +278,57 @@ async def test_overlapping_sessions(hass, google_health, pages):
     assert value(hass, entry, "last_sport").state == "Vélo"
     sessions = value(hass, entry, "week_count").attributes["sessions"]
     assert [item["sport"] for item in sessions] == ["Vélo", "Course", "Marche"]
+
+
+async def test_details(hass, google_health, pages, others):
+    """Elevation, splits and heart rate of the last session, and the diagnostics."""
+    ride = point("BIKING", "Vélo", 1, 30, elevationGainMillimeters=42000)
+    interval = ride["exercise"]["interval"]
+    ride["exercise"]["notes"] = "secret"
+    ride["exercise"]["splitSummaries"] = [
+        {
+            "splitType": "DISTANCE",
+            "startTime": interval["startTime"],
+            "endTime": interval["endTime"],
+            "startUtcOffset": "3600s",
+            "endUtcOffset": "3600s",
+            "metricsSummary": {
+                "distanceMillimeters": 1000000,
+                "averageHeartRateBeatsPerMinute": "118",
+            },
+        }
+    ]
+    pages[:] = [{"dataPoints": [ride]}]
+    others["heart-rate"] = [
+        {
+            "heartRate": {
+                "beatsPerMinute": str(rate),
+                "sampleTime": {"physicalTime": f"2027-01-07T21:{when}Z"},
+            }
+        }
+        for rate, when in ((150, "06:10"), (100, "05:00"), (111, "05:30"))
+    ]
+    others["altitude"] = [
+        {
+            "altitude": {
+                "interval": {
+                    "startTime": interval["startTime"],
+                    "endTime": interval["endTime"],
+                },
+                "gainMillimeters": "3000",
+            }
+        }
+    ]
+    entry = await setup(hass)
+    assert float(value(hass, entry, "last_elevation_gain").state) == 42
+    splits = value(hass, entry, "last_distance").attributes["splits"]
+    assert splits[0]["kilometers"] == 1
+    assert splits[0]["average_heart_rate"] == 118
+    curve = value(hass, entry, "last_max_heart_rate")
+    assert curve.state == "150"
+    assert [rate for _, rate in curve.attributes["heart_rate"]] == [106, 150]
+
+    details = await async_get_config_entry_diagnostics(hass, entry)
+    assert "secret" not in json.dumps(details, default=str)
+    assert details["sessions"][0]["altitude_gain"][0][1] == 3
+    assert "error" not in details["sessions"][0]

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 from google_health_api.api import DataPointSubApi
 from google_health_api.model import (
+    ALTITUDE,
     DAILY_HEART_RATE_VARIABILITY,
     DAILY_HEART_RATE_ZONES,
     DAILY_SLEEP_TEMPERATURE_DERIVATIONS,
@@ -57,6 +58,7 @@ def google_health(hass, session):
         **{
             name: DataPointSubApi(session, data_type)
             for name, data_type in {
+                "altitude": ALTITUDE,
                 "exercise": EXERCISE,
                 "heart_rate": HEART_RATE,
                 "daily_heart_rate_zones": DAILY_HEART_RATE_ZONES,

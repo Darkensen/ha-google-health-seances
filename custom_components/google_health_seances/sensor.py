@@ -73,11 +73,46 @@ def _summary(exercise: Exercise) -> dict[str, Any]:
         "type": exercise.exercise_type,
         "start": exercise.start_time.isoformat(),
         "minutes": _minutes(exercise_duration(exercise)),
+        "elevation_gain": _scaled(metrics.elevation_gain_millimeters, 1000),
         "average_heart_rate": metrics.average_heart_rate_beats_per_minute,
         "light": zone_minutes(exercise, "light"),
         "moderate": zone_minutes(exercise, "moderate"),
         "vigorous": zone_minutes(exercise, "vigorous"),
         "peak": zone_minutes(exercise, "peak"),
+    }
+
+
+def _heart_rate(data: ExerciseData) -> dict[str, Any]:
+    """Return the average heart rate of each minute of the last session."""
+    curve = data.last_heart_rate
+    return {
+        "heart_rate": [
+            [minute.isoformat(), rate]
+            for minute, rate in (curve.minutes if curve else [])
+        ]
+    }
+
+
+def _splits(exercise: Exercise) -> dict[str, Any]:
+    """Return the parts of a session, such as each kilometer."""
+    return {
+        "splits": [
+            {
+                "type": item.split_type,
+                "start": item.start_time.isoformat(),
+                "end": item.end_time.isoformat(),
+                "kilometers": _scaled(
+                    item.metrics_summary.distance_millimeters, 1_000_000
+                ),
+                "elevation_gain": _scaled(
+                    item.metrics_summary.elevation_gain_millimeters, 1000
+                ),
+                "average_heart_rate": (
+                    item.metrics_summary.average_heart_rate_beats_per_minute
+                ),
+            }
+            for item in exercise.split_summaries or exercise.splits
+        ]
     }
 
 
@@ -94,6 +129,7 @@ class LastExerciseSensorDescription(SensorEntityDescription):
     """Describe a sensor about the last session."""
 
     value_fn: Callable[[Exercise], datetime | StateType]
+    attributes_fn: Callable[[Exercise], dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -133,6 +169,16 @@ LAST_SENSORS: tuple[LastExerciseSensorDescription, ...] = (
         value_fn=lambda item: _scaled(
             item.metrics_summary.distance_millimeters, 1_000_000
         ),
+        attributes_fn=_splits,
+    ),
+    LastExerciseSensorDescription(
+        key="last_elevation_gain",
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        suggested_display_precision=0,
+        value_fn=lambda item: _scaled(
+            item.metrics_summary.elevation_gain_millimeters, 1000
+        ),
     ),
     LastExerciseSensorDescription(
         key="last_average_speed",
@@ -166,7 +212,10 @@ WEEK_SENSORS: tuple[ExerciseSensorDescription, ...] = (
     ExerciseSensorDescription(
         key="last_max_heart_rate",
         native_unit_of_measurement="bpm",
-        value_fn=lambda data: data.last_max_heart_rate,
+        value_fn=lambda data: (
+            data.last_heart_rate.maximum if data.last_heart_rate else None
+        ),
+        attributes_fn=_heart_rate,
     ),
     ExerciseSensorDescription(
         key="week_count",
@@ -245,6 +294,7 @@ class LastExerciseSensor(ExerciseEntity, SensorEntity):
     """Sensor about the last session."""
 
     entity_description: LastExerciseSensorDescription
+    _unrecorded_attributes = frozenset({"splits"})
 
     @property
     def native_value(self) -> datetime | StateType:
@@ -253,12 +303,20 @@ class LastExerciseSensor(ExerciseEntity, SensorEntity):
             return None
         return self.entity_description.value_fn(last)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the details of the session."""
+        attributes_fn = self.entity_description.attributes_fn
+        if attributes_fn is None or (last := self.coordinator.data.last) is None:
+            return None
+        return attributes_fn(last)
+
 
 class ExerciseSensor(ExerciseEntity, SensorEntity):
     """Sensor computed from all the sessions."""
 
     entity_description: ExerciseSensorDescription
-    _unrecorded_attributes = frozenset({"sessions"})
+    _unrecorded_attributes = frozenset({"heart_rate", "sessions"})
 
     @property
     def native_value(self) -> datetime | StateType:
